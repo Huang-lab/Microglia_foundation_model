@@ -15,6 +15,10 @@ on:
 
 jobs:
   ci:
+    # Lifted to the job so the codecov step can test it in an `if:`. A step's
+    # own `env:` is not visible to that step's `if:`.
+    env:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     strategy:
       fail-fast: true
       matrix:
@@ -51,8 +55,17 @@ jobs:
       - name: Run tests
         run: make test
         continue-on-error: false
+      # Skipped when the repository has no CODECOV_TOKEN, which this one does
+      # not: the workflow came from cantinilab/scPRINT-2 along with everything
+      # else, and codecov refuses the upload with "Token required - not valid
+      # tokenless upload". With `fail_ci_if_error: true` that failed the build
+      # after the tests had already passed. Adding the secret is all it takes
+      # to turn uploading back on - note the README's codecov badge points at
+      # upstream's project, so this needs a Huang-lab codecov project of its
+      # own rather than the inherited one.
       - name: "Upload coverage to Codecov"
+        if: env.CODECOV_TOKEN != ''
         uses: codecov/codecov-action@v5
         with:
           fail_ci_if_error: true
-          token: ${{ secrets.CODECOV_TOKEN }}
+          token: ${{ env.CODECOV_TOKEN }}
