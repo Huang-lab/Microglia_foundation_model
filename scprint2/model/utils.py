@@ -438,11 +438,14 @@ def simple_masker(
     return torch.rand(shape) < mask_ratio
 
 
+TF_LIST_PATH = FILEDIR + "/../../data/main/TFs.txt"
+
+
 class WeightedMasker:
     def __init__(
         self,
         genes: List[str],
-        TFs: List[str] = utils.fileToList(FILEDIR + "/../../data/main/TFs.txt"),
+        TFs: Optional[List[str]] = None,
         tf_weight: float = 10,
     ):
         """
@@ -450,9 +453,17 @@ class WeightedMasker:
 
         Args:
             genes (List[str]): The list of genes the model might see.
-            TFs (List[str]): The list of TFs the model can drop.
+            TFs (List[str]): The list of TFs the model can drop. Read from
+                `data/main/TFs.txt` when not given.
             tf_weight (float): How likely it is to drop a non TF compared to a TF.
         """
+        # Read at call time, not as a default argument. As a default it was
+        # evaluated when this module was imported, so a missing TFs.txt made
+        # `import scprint2` raise -- every test failed during collection, and
+        # the failure named a file rather than the function that wanted it.
+        # (A list default is also shared across every instance.)
+        if TFs is None:
+            TFs = utils.fileToList(TF_LIST_PATH)
         TFs = set(TFs)
         self.weights = torch.tensor([tf_weight if gene in TFs else 1 for gene in genes])
         self.max_to_drop = (self.weights == tf_weight).sum()
