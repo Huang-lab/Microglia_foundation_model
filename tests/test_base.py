@@ -20,6 +20,23 @@ from scprint2.base import NAME
 from scprint2.tasks import Denoiser, Embedder, GNInfer
 from scprint2.trainer import TrainingMode
 
+# `tests/test.h5ad` (49 MB) and `tests/test_emb.parquet` (8.2 MB) are tracked
+# upstream in cantinilab/scPRINT-2 but have never existed in this repository's
+# history, and `.gitignore` excludes `tests/*.h5ad` and `tests/*.parquet`, so
+# they cannot be added without changing that decision. Fetched on demand
+# instead, the same way the checkpoint below already is: 57 MB of test fixture
+# is exactly the kind of thing `99dedde4` set out to keep out of the history.
+UPSTREAM_TESTS = "https://raw.githubusercontent.com/cantinilab/scPRINT-2/main/tests/"
+
+
+def fetch_if_missing(name: str, url: str) -> str:
+    """Path to `tests/<name>`, downloading it from `url` when absent."""
+    path = os.path.join(os.path.dirname(__file__), name)
+    if not os.path.exists(path):
+        print(f"fetching test fixture {name} from {url}")
+        urllib.request.urlretrieve(url, path)
+    return path
+
 
 def test_base():
     assert NAME == "scprint2"
@@ -35,11 +52,12 @@ def test_base():
         # dev_stages=None,
     )
     _adding_scbasecamp_genes()
-    filepath = os.path.join(os.path.dirname(__file__), "test.h5ad")
-    ckpt_path = os.path.join(os.path.dirname(__file__), "small-v2.ckpt")
-    if not os.path.exists(ckpt_path):
-        url = "https://huggingface.co/jkobject/scPRINT/resolve/main/small-v2.ckpt"
-        urllib.request.urlretrieve(url, ckpt_path)
+    filepath = fetch_if_missing("test.h5ad", UPSTREAM_TESTS + "test.h5ad")
+    emb_path = fetch_if_missing("test_emb.parquet", UPSTREAM_TESTS + "test_emb.parquet")
+    ckpt_path = fetch_if_missing(
+        "small-v2.ckpt",
+        "https://huggingface.co/jkobject/scPRINT/resolve/main/small-v2.ckpt",
+    )
 
     adata = sc.read_h5ad(filepath)
     adata.obs.drop(columns="is_primary_data", inplace=True, errors="ignore")
@@ -125,9 +143,7 @@ def test_base():
     col.save()
     datamodule = DataModule(
         collection_name="test dataset",
-        gene_subset=pd.read_parquet(
-            os.path.join(os.path.dirname(__file__), "test_emb.parquet")
-        ).index.tolist(),
+        gene_subset=pd.read_parquet(emb_path).index.tolist(),
         hierarchical_clss=[],
         how="most expr",
         max_len=200,
@@ -157,7 +173,7 @@ def test_base():
         # cls_hierarchy = datamodule.cls_hierarchy,
         dropout=0,
         transformer="normal",
-        precpt_gene_emb=os.path.join(os.path.dirname(__file__), "test_emb.parquet"),
+        precpt_gene_emb=emb_path,
         mvc_decoder="inner product",
         fused_dropout_add_ln=False,
         checkpointing=False,

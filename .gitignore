@@ -222,16 +222,27 @@ notebooks/data/results_batch.json
 data/main/gene_embs_esm2/
 .dca-env/
 
-data/
+# --- data ----------------------------------------------------------------
+# `data/` cannot be excluded wholesale. git never descends into an excluded
+# directory, so a later `!data/main/<file>` can never re-include anything:
+#
+#   gitignore(5): "It is not possible to re-include a file if a parent
+#   directory of that file is excluded."
+#
+# Exclude the contents instead, and re-open the paths the package needs. The
+# big binaries (stringdb_bias 38 MB, omnipath 5.4 MB, biomart_pos 3.6 MB,
+# avg_expr 2.6 MB) stay out and are fetched per SETUP.md; TFs.txt is 227 KB of
+# Ensembl gene IDs and is read at import time, so it stays in.
+data/*
+!data/main/
+data/main/*
+!data/main/TFs.txt
+
+# --- large / regenerable assets ------------------------------------------
 docs/umap/
 figures/
 notebooks/
 tests/*.h5ad
 tests/*.parquet
-
-# Large / regenerable assets — keep out of git
-docs/umap/
-figures/
 *.h5ad
 *.parquet
-!data/main/*.parquet   # keep the GRN priors we deliberately retained
